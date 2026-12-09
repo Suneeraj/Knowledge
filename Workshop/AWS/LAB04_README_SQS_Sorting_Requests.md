@@ -1,17 +1,18 @@
 # Session 3A: Amazon SQS — Queue Number-Sorting Requests
 
-**Duration:** 35–45 minutes | **Level:** Beginner
+**Duration:** 40–50 minutes | **Level:** Beginner
 
 ## Learning objectives
 - Understand message queues and decoupling.
-- Create an Amazon SQS queue.
-- Send, receive and delete a test message.
-- Understand how SQS can trigger a Lambda function.
+- Create an Amazon SQS standard queue.
+- Give the sorting Lambda permission to consume messages.
+- Configure an SQS event source mapping for Lambda.
+- Send a sorting request through SQS and verify that Lambda processes it.
 
 ## 1. What is Amazon SQS?
 Amazon Simple Queue Service (SQS) is a managed message-queuing service. Producers send messages to a queue; consumers retrieve and process them.
 
-A queue helps separate the part of an application that submits work from the part that processes it.
+A queue separates the part of an application that submits work from the part that processes it.
 
 Important terms:
 - **Producer:** Sends a message to the queue.
@@ -27,10 +28,86 @@ Important terms:
 4. Queue name: `number-sorting-requests`.
 5. Keep the default settings for the introductory exercise unless the trainer specifies otherwise.
 6. Select **Create queue**.
-7. Copy the queue URL for reference.
+7. Copy the queue URL and ARN for reference.
 
-## 3. Send a sorting request
-1. Open the queue.
+## 3. Give the Lambda execution role permission to consume messages
+The Lambda function uses the IAM role `SortNumbersLambdaExecutionRole`.
+
+1. Open **IAM → Roles**.
+2. Open `SortNumbersLambdaExecutionRole`.
+3. Choose **Add permissions → Attach policies**.
+4. Search for and attach the AWS managed policy `AWSLambdaSQSQueueExecutionRole`.
+5. Confirm that the policy is attached.
+
+This AWS managed policy grants the basic SQS polling permissions Lambda needs, including receiving, deleting and reading queue attributes, as well as writing logs. The role already uses `AWSLambdaBasicExecutionRole` from the Lambda lab. Do not create a broad `sqs:*` policy.
+
+## 4. Update the Lambda handler to process SQS messages
+An SQS event sent to Lambda has a `Records` array. Each record's `body` contains the message body as a string. Replace the code in `sortNumbers` with the following so it can process SQS event records.
+
+This handler also retains support for the direct test event used in the earlier Lambda lab.
+
+```python
+import json
+
+def sort_numbers(numbers):
+    if not isinstance(numbers, list):
+        raise ValueError("'numbers' must be a list")
+
+    if not all(
+        isinstance(number, (int, float)) and not isinstance(number, bool)
+        for number in numbers
+    ):
+        raise ValueError("All items in 'numbers' must be numbers")
+
+    return sorted(numbers)
+
+def lambda_handler(event, context):
+    # SQS-triggered invocation
+    if "Records" in event:
+        for record in event["Records"]:
+            message = json.loads(record["body"])
+            numbers = message.get("numbers", [])
+            sorted_numbers = sort_numbers(numbers)
+
+            print("SQS message ID:", record.get("messageId"))
+            print("Input numbers:", numbers)
+            print("Sorted numbers:", sorted_numbers)
+
+        return {"status": "processed"}
+
+    # Direct Lambda test invocation
+    numbers = event.get("numbers", [])
+    sorted_numbers = sort_numbers(numbers)
+
+    print("Input numbers:", numbers)
+    print("Sorted numbers:", sorted_numbers)
+
+    return {
+        "original_numbers": numbers,
+        "sorted_numbers": sorted_numbers
+    }
+```
+
+Select **Deploy**.
+
+For this beginner exercise, configure the event source mapping with a batch size of **1** so each invocation processes one message. The code above processes every record in a received batch; if a record raises an error, the invocation fails and the batch can be retried.
+
+## 5. Connect the SQS queue to Lambda
+1. Open **Lambda → Functions → sortNumbers**.
+2. Select **Add trigger**.
+3. Choose **SQS** as the source.
+4. Select `number-sorting-requests`.
+5. Set **Batch size** to `1`.
+6. Keep the other introductory settings at their defaults unless the trainer specifies otherwise.
+7. Select **Add**.
+8. Confirm that the SQS trigger appears on the Lambda function.
+
+This creates an **event source mapping**. Lambda polls the queue on your behalf and invokes the function when messages are available.
+
+If the trigger cannot be created, check that the queue and function are in the same AWS Region and that the Lambda execution role has `AWSLambdaSQSQueueExecutionRole`.
+
+## 6. Send a sorting request
+1. Open **Amazon SQS → Queues → number-sorting-requests**.
 2. Choose **Send and receive messages**.
 3. In the message body, enter:
 
@@ -43,46 +120,40 @@ Important terms:
 4. Select **Send message**.
 5. Confirm that the message was sent.
 
-## 4. Receive and inspect the message
-1. In **Receive messages**, select **Poll for messages**.
-2. Open the received message.
-3. Inspect its body and attributes.
-4. Notice that receiving a message does not immediately delete it.
-5. For this manual exercise, select the message and choose **Delete** after inspection.
+## 7. Verify that Lambda processed the message
+1. Open **Lambda → Functions → sortNumbers → Monitor → View CloudWatch logs**.
+2. Open the newest log stream.
+3. Look for the SQS message ID, input numbers and sorted numbers.
+4. Expected sorted list: `[3, 12, 27, 45, 90]`.
+5. Return to the SQS queue and poll for messages. After successful processing, the event source mapping normally deletes the message from the queue.
 
-**Expected message body:**
+Receiving a message manually in the SQS console is different from Lambda polling it. For this integration test, send the message and let the Lambda event source mapping process it; do not manually poll the message first.
 
-```json
-{
-  "numbers": [45, 12, 90, 3, 27]
-}
-```
+## 8. Understand the SQS-to-Lambda flow
+1. A producer sends a JSON sorting request to `number-sorting-requests`.
+2. The Lambda event source mapping polls the queue.
+3. Lambda receives the message in the event's `Records` array.
+4. The function parses the message body and sorts the numbers.
+5. When the invocation succeeds, the event source mapping deletes the message from the queue.
 
-## 5. How SQS connects to Lambda
-In the integrated application:
-1. A producer sends a sorting request to SQS.
-2. Lambda is configured with an SQS event source mapping.
-3. Lambda receives batches of messages and processes them.
-4. After successful processing, messages are deleted by the event source mapping.
+SQS-triggered Lambda processing is asynchronous. The sender does not receive the function's return value directly. In this lab, verify the result in CloudWatch Logs. A later lab can add a result destination such as S3 or a notification such as SNS.
 
-The Lambda execution role needs permission to consume messages from the queue. The configuration also requires an appropriate event source mapping. We will configure and test this integration during the project integration exercise.
-
-## 6. SQS versus SNS
-- **SQS:** Holds messages for consumers to process.
-- **SNS:** Publishes messages to subscribers.
-- SQS is commonly used for queue-based processing; SNS is commonly used for fan-out notifications. SNS can also deliver messages to SQS queues.
-
-## 7. Completion checklist
+## 9. Completion checklist
 - [ ] Created `number-sorting-requests`.
-- [ ] Sent a JSON sorting request.
-- [ ] Received and inspected the message.
-- [ ] Deleted the test message.
-- [ ] Explained producer, queue and consumer.
-- [ ] Explained how an SQS event source mapping connects SQS to Lambda.
+- [ ] Attached `AWSLambdaSQSQueueExecutionRole` to `SortNumbersLambdaExecutionRole`.
+- [ ] Updated and deployed the Lambda handler.
+- [ ] Added the SQS trigger with batch size 1.
+- [ ] Sent a JSON sorting request to the queue.
+- [ ] Verified the sorted output in CloudWatch Logs.
+- [ ] Confirmed the successfully processed message is removed from the queue.
+- [ ] Explained producer, queue, consumer and event source mapping.
 
-## 8. Cost and cleanup
-SQS has request-based pricing and applicable free usage allowances; check current pricing and account eligibility. Keep message volume low for the lab.
+## 10. Cost and cleanup
+SQS requests, Lambda invocations and CloudWatch Logs usage may incur charges. Applicable free allowances depend on account eligibility and usage; they are not unlimited. Keep the queue and test volume small.
 
-After the trainer confirms the exercise is complete:
-1. Delete the `number-sorting-requests` queue if it is not needed for the integration project.
-2. Do not delete a queue that a later exercise will use.
+Keep the queue, event source mapping and IAM permission if they will be reused in the final project. Otherwise, after the trainer confirms this lab is complete:
+1. Open the Lambda function and remove the SQS trigger/event source mapping.
+2. Delete `number-sorting-requests` if it is not needed later.
+3. Detach `AWSLambdaSQSQueueExecutionRole` from `SortNumbersLambdaExecutionRole` only if no later lab needs SQS access.
+
+Do not delete the Lambda function or its shared execution role during this lab; later labs reuse them.

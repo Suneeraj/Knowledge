@@ -1,14 +1,13 @@
 # Session 3B: Amazon SNS — Number-Sorting Notifications
 
-**Duration:** 30–40 minutes | **Level:** Beginner
+**Duration:** 35–45 minutes | **Level:** Beginner
 
 ## Learning objectives
 - Understand publish/subscribe messaging.
-- Create an SNS topic.
-- Subscribe an email endpoint.
-- Confirm a subscription.
-- Publish a test notification.
-- Understand how Lambda can publish a completion notification.
+- Create an SNS topic and confirm an email subscription.
+- Give the sorting Lambda permission to publish to SNS.
+- Update and test the Lambda function so it sends a notification after sorting.
+- Verify that the email notification is received.
 
 ## 1. What is Amazon SNS?
 Amazon Simple Notification Service (SNS) is a managed publish/subscribe messaging service.
@@ -28,66 +27,161 @@ Key terms:
 4. Topic name: `number-sorting-completed`.
 5. Keep the default settings for this introductory exercise.
 6. Select **Create topic**.
-7. Copy the topic ARN for later use.
+7. Copy the topic ARN. You will need it when configuring Lambda.
 
-## 3. Create an email subscription
+## 3. Create and confirm an email subscription
 1. Open the `number-sorting-completed` topic.
 2. Select **Create subscription**.
 3. Protocol: **Email**.
 4. Endpoint: enter an email address you control.
 5. Select **Create subscription**.
-6. Open the confirmation email.
-7. Follow the confirmation link.
-8. Return to SNS and verify that the subscription status is confirmed.
+6. Open the confirmation email and follow the confirmation link.
+7. Return to SNS and verify that the subscription status is **Confirmed**.
 
 Do not use another person's email address without permission.
 
-## 4. Publish a test notification
-1. Open the topic.
-2. Select **Publish message**.
-3. Subject: `Number sorting test`.
-4. Message body:
+## 4. Give the Lambda execution role permission to publish
+The `sortNumbers` function uses the IAM role `SortNumbersLambdaExecutionRole`.
+
+1. Open **IAM → Roles**.
+2. Open `SortNumbersLambdaExecutionRole`.
+3. Choose **Add permissions → Create inline policy** (the wording may vary).
+4. Select the JSON policy editor.
+5. Replace the sample policy with the following. Replace `<SNS_TOPIC_ARN>` with the ARN copied in Section 2.
 
 ```json
 {
-  "status": "COMPLETED",
-  "message": "Number sorting completed successfully"
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "sns:Publish",
+      "Resource": "<SNS_TOPIC_ARN>"
+    }
+  ]
 }
 ```
 
-5. Select **Publish message**.
-6. Check the subscribed email inbox.
+6. Review the policy and save it with the name `AllowPublishToNumberSortingSNS`.
+7. Confirm that the policy is attached to `SortNumbersLambdaExecutionRole`.
 
-## 5. How SNS connects to the sorting Lambda
-In the integrated application:
-1. Lambda receives a sorting request.
-2. Lambda sorts the numbers.
-3. After successful processing, Lambda publishes a message to the SNS topic.
-4. SNS sends the notification to confirmed subscribers.
+This policy grants publish access only to the training topic. Do not use `"Resource": "*"` for this exercise.
 
-The Lambda execution role must have `sns:Publish` permission scoped to the intended topic ARN. The function must also be configured with the topic ARN, for example as an environment variable.
+## 5. Configure the Lambda function
+1. Open **Lambda → Functions → sortNumbers**.
+2. Open **Configuration → Environment variables**.
+3. Add:
+   - Key: `SNS_TOPIC_ARN`
+   - Value: the ARN of `number-sorting-completed`
+4. Save the environment variable.
 
-## 6. SNS versus SQS
+## 6. Update the Lambda code to publish a notification
+Replace the function code with the following. It sorts the input and publishes a notification only after sorting succeeds.
+
+```python
+import json
+import os
+import boto3
+
+sns = boto3.client("sns")
+
+def lambda_handler(event, context):
+    numbers = event.get("numbers", [])
+
+    if not isinstance(numbers, list):
+        raise ValueError("'numbers' must be a list")
+
+    if not all(
+        isinstance(number, (int, float)) and not isinstance(number, bool)
+        for number in numbers
+    ):
+        raise ValueError("All items in 'numbers' must be numbers")
+
+    sorted_numbers = sorted(numbers)
+
+    print("Input numbers:", numbers)
+    print("Sorted numbers:", sorted_numbers)
+
+    topic_arn = os.environ["SNS_TOPIC_ARN"]
+
+    message = {
+        "status": "COMPLETED",
+        "original_numbers": numbers,
+        "sorted_numbers": sorted_numbers,
+        "message": "Number sorting completed successfully"
+    }
+
+    sns.publish(
+        TopicArn=topic_arn,
+        Subject="Number sorting completed",
+        Message=json.dumps(message)
+    )
+
+    return {
+        "original_numbers": numbers,
+        "sorted_numbers": sorted_numbers,
+        "notification": "Published to SNS"
+    }
+```
+
+Select **Deploy**.
+
+## 7. Test the Lambda-to-SNS integration
+1. In the `sortNumbers` Lambda function, select **Test**.
+2. Use this event:
+
+```json
+{
+  "numbers": [45, 12, 90, 3, 27]
+}
+```
+
+3. Run the test.
+4. Confirm that the Lambda response contains the sorted numbers and `notification` is `Published to SNS`.
+5. Check the email inbox for the SNS notification. Check the spam folder if it is not visible.
+6. Open the email and verify the original and sorted numbers.
+
+**Expected sorted numbers:** `[3, 12, 27, 45, 90]`
+
+If the invocation fails with an access-denied error, check that the inline policy is attached to the Lambda execution role and that its resource is the correct topic ARN. If the function succeeds but no email arrives, check that the subscription is confirmed.
+
+## 8. Understand the flow
+
+1. You invoke `sortNumbers` with a list of numbers.
+2. Lambda validates and sorts the numbers.
+3. Lambda calls `sns:Publish` on `number-sorting-completed`.
+4. SNS delivers the notification to the confirmed email subscriber.
+
+This is a completed, standalone SNS integration lab. You do not need to wait for the final project to connect SNS to Lambda.
+
+## 9. SNS versus SQS
+
 | SNS | SQS |
 |---|---|
 | Pub/sub messaging | Message queue |
-| Pushes messages to subscribers | Holds messages for consumers to poll/process |
-| One topic can have multiple subscribers | Messages are consumed from a queue |
+| Delivers messages to subscribers | Holds messages for consumers to process |
+| One topic can have multiple subscribers | Consumers retrieve messages from a queue |
 | Useful for notifications and fan-out | Useful for decoupled work processing |
 
-SNS can deliver notifications to an SQS queue, which is a common fan-out pattern.
+SNS can also deliver notifications to an SQS queue, which is a common fan-out pattern.
 
-## 7. Completion checklist
+## 10. Completion checklist
 - [ ] Created `number-sorting-completed`.
-- [ ] Created an email subscription.
-- [ ] Confirmed the subscription.
-- [ ] Published a test message.
-- [ ] Received the email.
-- [ ] Explained how Lambda can publish a completion notification.
+- [ ] Created and confirmed an email subscription.
+- [ ] Added `sns:Publish` permission to `SortNumbersLambdaExecutionRole`.
+- [ ] Added `SNS_TOPIC_ARN` to the Lambda environment variables.
+- [ ] Updated and deployed the Lambda code.
+- [ ] Invoked Lambda with a sorting request.
+- [ ] Received an email containing the sorting result.
+- [ ] Explained how Lambda publishes a completion notification.
 
-## 8. Cost and cleanup
-SNS delivery and request pricing depends on protocol and usage. Check current AWS pricing and applicable free allowances. Keep the exercise to a small number of messages.
+## 11. Cost and cleanup
+SNS requests and deliveries may have charges depending on protocol and usage. Check current AWS pricing and applicable free allowances; they are not unlimited. Keep the exercise to a small number of test messages.
 
-After the trainer confirms the exercise is complete:
-1. Delete the test subscription if it is no longer needed.
-2. Delete the `number-sorting-completed` topic only if it is not needed for the integration project.
+Keep the topic, subscription, environment variable and IAM permission if they will be reused in the final project. Otherwise, after the trainer confirms this lab is complete:
+1. Remove the `SNS_TOPIC_ARN` environment variable from Lambda.
+2. Detach/delete the `AllowPublishToNumberSortingSNS` inline policy.
+3. Delete the test email subscription.
+4. Delete `number-sorting-completed` only if it is not needed by a later exercise or the final project.
+
+Do not delete the Lambda function or its shared execution role during this lab; later labs reuse them.

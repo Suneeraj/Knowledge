@@ -2,7 +2,7 @@
 
 **Purpose:** Safely remove the temporary AWS resources created during the IAM, Lambda, SQS, SNS, S3 and CloudTrail training sessions.
 
-**Important:** Perform this cleanup only after the trainer confirms that all individual exercises and the final number-sorting integration project are complete. Do not delete resources between sessions if a later session still needs them.
+**Important:** Complete this cleanup only after all individual labs and the final combined project are finished and the trainer approves cleanup. SNS, SQS and S3 are integrated with Lambda in their own labs; the final project combines the already-tested components. Do not delete shared resources between sessions if a later lab or the final project still needs them.
 
 ---
 
@@ -10,15 +10,16 @@
 
 1. Sign in to the AWS Management Console using the training administrator account.
 2. Confirm the AWS account ID and the Region used for the exercises.
-3. Confirm that the number-sorting project is no longer required.
+3. Confirm that the individual labs and final number-sorting project are complete.
 4. Check with the trainer before deleting any shared resource.
 5. Make sure you are not deleting resources used by another application, trainee or lab.
+6. Record any outputs or screenshots required as training evidence before deleting resources.
 
 **Do not delete the training administrator account or any pre-existing/shared resource.**
 
 ## 2. Resource inventory
 
-The following names are used in the training READMEs. Delete only the resources that were actually created in your account.
+The following names are used in the training READMEs. Delete only resources that were actually created for this training.
 
 | Service | Resource | Name used in the training |
 |---|---|---|
@@ -28,42 +29,47 @@ The following names are used in the training READMEs. Delete only the resources 
 | IAM | Training role | `IAMReadOnlyTrainingRole` |
 | IAM | Lambda execution role | `SortNumbersLambdaExecutionRole` |
 | IAM | Lambda logging policy | `AWSLambdaBasicExecutionRole` (AWS managed policy; detach, do not delete) |
+| IAM | SQS permissions | `AWSLambdaSQSQueueExecutionRole` (AWS managed policy; detach, do not delete) |
+| IAM | SNS inline policy | `AllowPublishToNumberSortingSNS` |
+| IAM | S3 inline policy | `AllowSortNumbersWriteToS3` |
 | Lambda | Function | `sortNumbers` |
+| Lambda | Environment variables | `SNS_TOPIC_ARN`, `RESULTS_BUCKET` (if configured) |
 | CloudWatch Logs | Lambda log group | `/aws/lambda/sortNumbers` |
 | SQS | Queue | `number-sorting-requests` |
+| SQS | Lambda event source mapping | Mapping connecting `number-sorting-requests` to `sortNumbers` |
 | SNS | Topic | `number-sorting-completed` |
 | SNS | Email subscription | The trainee's confirmed email endpoint |
 | S3 | Bucket | `number-sorting-training-<unique-suffix>` |
-| S3 | Object | `sorting-result.json` or objects created under `results/` |
+| S3 | Objects | `sorting-result.json` and objects under `results/` |
 | CloudTrail | Trail | Only if a separate trail was explicitly created |
 
-**Note about IAM policies:** `AWSLambdaBasicExecutionRole` is an AWS managed policy. Do not attempt to delete it. Detach it from the training role if that role is being retired. If an earlier or alternate Lambda lab created a customer-managed policy named `SortNumbersLambdaLogsPolicy`, delete it only if it exists and is not used elsewhere.
+**Managed policy reminder:** `AWSLambdaBasicExecutionRole` and `AWSLambdaSQSQueueExecutionRole` are AWS managed policies. Do not delete them. Detach them from the training role if that role is being retired. If an alternate earlier lab created `SortNumbersLambdaLogsPolicy`, delete it only if it exists and is not used elsewhere.
 
-**CloudTrail Event history:** Merely opening and searching Event history does not create a trail that needs to be deleted. Do not delete CloudTrail Event history.
+**CloudTrail Event history:** Merely opening and searching Event history does not create a trail that needs to be deleted. Do not delete Event history.
 
 ---
 
 ## 3. Recommended cleanup order
 
-Follow this order so that dependent resources are removed safely.
+Follow this order so dependent resources are removed safely.
 
-### Step 1 — Remove Lambda integrations and triggers
-
-If you configured an SQS event source mapping or other Lambda triggers during the integration project:
+### Step 1 — Remove Lambda triggers and integrations
 
 1. Open **Lambda → Functions → sortNumbers**.
 2. Review the function's triggers.
-3. Remove the SQS event source mapping or other training trigger that will no longer be used.
-4. If the console shows a separate event source mapping, open the Lambda **Configuration → Triggers** area or the event source mappings page and delete the training mapping.
-5. Confirm that no other application depends on this function.
+3. Remove the SQS event source mapping that connects `number-sorting-requests` to the function.
+4. Confirm that no other application or exercise depends on the trigger.
+5. Open **Configuration → Environment variables**.
+6. Remove `SNS_TOPIC_ARN` and `RESULTS_BUCKET` if they were added for these labs and are no longer needed.
+7. Save the changes.
 
-Do not remove a trigger if it is shared or still needed.
+Do not remove a trigger or environment variable if it is shared or still needed.
 
 ### Step 2 — Delete the SQS queue
 
 1. Open **Amazon SQS → Queues**.
 2. Select `number-sorting-requests`.
-3. Confirm that this is the training queue.
+3. Confirm that this is the training queue and that its Lambda event source mapping has been removed.
 4. Select **Delete** and confirm.
 5. Wait for deletion to complete.
 
@@ -88,7 +94,7 @@ S3 buckets must be empty before they can be deleted.
 1. Open **Amazon S3 → Buckets**.
 2. Open the training bucket named `number-sorting-training-<unique-suffix>`.
 3. Review its contents.
-4. Select the training objects, including `sorting-result.json` and any objects under `results/`.
+4. Select the training objects, including `sorting-result.json` and all objects under `results/`.
 5. Delete the selected objects and confirm.
 6. Check that the bucket is empty.
 7. Return to the bucket list.
@@ -105,7 +111,7 @@ S3 buckets must be empty before they can be deleted.
 4. Enter the confirmation text if prompted.
 5. Confirm deletion.
 
-Delete the function only after all triggers and integrations have been removed and the final project is complete.
+Delete the function only after all triggers and integrations have been removed and all training exercises are complete.
 
 ### Step 6 — Delete the CloudWatch log group
 
@@ -125,20 +131,23 @@ Deleting the log group permanently removes its stored log streams and events. Ke
 5. Detach its attached policies if required by the console.
 6. Delete the role.
 
-If you created another training role named `IAMReadOnlyTrainingRole`, remove it only after confirming that it is no longer needed.
+If you created `IAMReadOnlyTrainingRole`, remove it only after confirming that it is no longer needed.
 
 ### Step 8 — Delete customer-managed IAM policies
 
-1. Open **IAM → Policies**.
-2. Search for each training customer-managed policy:
+1. Open **IAM → Policies** and review the customer-managed training policies:
    - `IAMReadOnlyUsersAndRolesPolicy`
    - `AllowAssumeIAMReadOnlyTrainingRolePolicy`
-   - `SortNumbersLambdaLogsPolicy` — only if this policy was created in an alternate/earlier Lambda logging exercise.
-3. Open each policy and review its attached entities.
-4. Detach it from the training user or role, if still attached.
-5. Delete the policy only after confirming that no other user, role or application uses it.
+2. Detach each policy from the training user or role, if still attached.
+3. Delete each policy only after confirming that no other user, role or application uses it.
 
-**Do not delete AWS managed policies**, including `AWSLambdaBasicExecutionRole`. These are maintained by AWS. Detach them from a training role if that role is being deleted.
+The following policies are inline policies on the Lambda execution role and are removed when that role is deleted:
+- `AllowPublishToNumberSortingSNS`
+- `AllowSortNumbersWriteToS3`
+
+If your console or lab setup created them as customer-managed policies instead, detach and delete them only after checking their attached entities.
+
+**Do not delete AWS managed policies**, including `AWSLambdaBasicExecutionRole` and `AWSLambdaSQSQueueExecutionRole`. These are maintained by AWS.
 
 ### Step 9 — Delete the IAM training user
 
@@ -169,11 +178,13 @@ Do not disable or delete an organization's or account's existing audit trail.
 - [ ] Deleted `iam-trainee-user`, if it was created for this lab.
 - [ ] Deleted `IAMReadOnlyTrainingRole`, if it was created and is no longer needed.
 - [ ] Deleted `SortNumbersLambdaExecutionRole`, if no longer needed.
-- [ ] Deleted the customer-managed training policies after detaching them.
+- [ ] Deleted customer-managed training policies after detaching them.
+- [ ] Removed lab-specific inline policies with the execution role.
 - [ ] Did not delete AWS managed policies or the training administrator identity.
 
 ### Lambda and CloudWatch
-- [ ] Removed training event source mappings and triggers.
+- [ ] Removed the SQS event source mapping.
+- [ ] Removed lab-specific environment variables if no longer needed.
 - [ ] Deleted `sortNumbers`.
 - [ ] Deleted `/aws/lambda/sortNumbers` if its logs are no longer required.
 
@@ -197,12 +208,13 @@ Do not disable or delete an organization's or account's existing audit trail.
 
 ## 5. Important reminders
 
-- **Do not clean up too early.** Keep resources that are required by later sessions or the final integration project.
+- **Do not clean up too early.** Keep resources required by later sessions or the final project.
+- **Integrations are taught in their own labs.** SQS-to-Lambda is completed in the SQS lab, SNS publishing from Lambda is completed in the SNS lab, and S3 result storage from Lambda is completed in the S3 lab. The final project combines these tested pieces.
 - **Delete only what this training created.** Resource names can be similar to resources used by other applications.
 - **Check the Region.** Lambda, SQS, SNS, S3 and CloudWatch resources may be in the Region selected during the labs. IAM is global.
-- **Check dependencies.** Remove event source mappings and integrations before deleting the resources they use.
+- **Check dependencies.** Remove event source mappings before deleting the queue they use.
 - **S3 deletion is permanent.** Confirm the bucket and object names before deleting.
 - **CloudTrail Event history is not a trail.** Viewing Event history does not create a separate resource to clean up.
 - **AWS Free Tier is not unlimited.** Review current usage and billing even after cleanup; charges already incurred are not automatically reversed by deleting resources.
 
-**Training completion:** The number-sorting project is cleaned up only after the trainer has verified that all practical exercises are complete and all required learning evidence has been retained.
+**Training completion:** Clean up the number-sorting project only after the trainer has verified that all individual labs and the final combined project are complete and all required learning evidence has been retained.
