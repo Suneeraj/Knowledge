@@ -101,15 +101,6 @@ def lambda_handler(event, context):
         message_body = json.loads(record["body"])
         numbers = message_body.get("numbers", [])
 
-        if not isinstance(numbers, list):
-            raise ValueError("'numbers' must be a list")
-
-        if not all(
-            isinstance(number, (int, float)) and not isinstance(number, bool)
-            for number in numbers
-        ):
-            raise ValueError("All items in 'numbers' must be numbers")
-
         sorted_numbers = sorted(numbers)
 
         print("Input numbers:", numbers)
