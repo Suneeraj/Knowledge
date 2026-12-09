@@ -30,17 +30,40 @@ Important terms:
 6. Select **Create queue**.
 7. Copy the queue URL and ARN for reference.
 
-## 3. Give the Lambda execution role permission to consume messages
-The Lambda function uses the IAM role `SortNumbersLambdaExecutionRole`.
+## 3. Give the Lambda Execution Role Permission to Consume Messages
 
-1. Open **IAM → Roles**.
-2. Open `SortNumbersLambdaExecutionRole`.
+The Lambda function uses the IAM execution role `SortNumbersLambdaExecutionRole`.
+
+Attach the AWS managed policy `AWSLambdaSQSQueueExecutionRole` to grant the Lambda function the required SQS permissions.
+
+### Steps
+
+1. Open **AWS Console → IAM → Roles**.
+2. Select `SortNumbersLambdaExecutionRole`.
 3. Choose **Add permissions → Attach policies**.
-4. Search for and attach the AWS managed policy `AWSLambdaSQSQueueExecutionRole`.
-5. Confirm that the policy is attached.
+4. Search for `AWSLambdaSQSQueueExecutionRole`.
+5. Select the policy and choose **Add permissions**.
+6. Verify that the policy is successfully attached to the role.
 
-This AWS managed policy grants the basic SQS polling permissions Lambda needs, including receiving, deleting and reading queue attributes, as well as writing logs. The role already uses `AWSLambdaBasicExecutionRole` from the Lambda lab. Do not create a broad `sqs:*` policy.
+### IAM Policy Permissions
 
+The AWS managed policy grants the following permissions:
+
+- `sqs:ReceiveMessage` – Receive messages from the SQS queue.
+- `sqs:DeleteMessage` – Delete messages after successful processing.
+- `sqs:GetQueueAttributes` – Read SQS queue attributes.
+- CloudWatch Logs permissions – Write Lambda execution logs.
+
+### Important Notes
+
+- The role already has `AWSLambdaBasicExecutionRole` attached from the previous Lambda lab.
+- Attach only `AWSLambdaSQSQueueExecutionRole` for SQS access.
+- Do not create a custom policy with broad `sqs:*` permissions.
+
+**Expected Result:** `SortNumbersLambdaExecutionRole` should have both policies attached:
+
+1. `AWSLambdaBasicExecutionRole`
+2. `AWSLambdaSQSQueueExecutionRole`
 ## 4. Update the Lambda handler to process SQS messages
 An SQS event sent to Lambda has a `Records` array. Each record's `body` contains the message body as a string. Replace the code in `sortNumbers` with the following so it can process SQS event records.
 
