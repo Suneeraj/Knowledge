@@ -31,55 +31,33 @@ Important terms:
 7. Copy the queue URL and ARN for reference.
 
 
+
 ## 3. Give the Lambda Execution Role Permission to Consume Messages
 
 The Lambda function uses the IAM execution role `SortNumbersLambdaExecutionRole`.
 
-We will create an **inline IAM policy** to grant the Lambda function permission to receive and delete messages from the existing SQS queue.
+We need to attach two AWS managed policies to grant the Lambda function the required permissions.
 
-### IAM Policy JSON
+### Steps
 
 1. Open **AWS Console → IAM → Roles**.
 2. Select `SortNumbersLambdaExecutionRole`.
-3. Choose **Add permissions → Create inline policy**.
-4. Select the **JSON** editor.
-5. Paste the following policy:
+3. Choose **Add permissions → Attach policies**.
+4. Search for `AWSLambdaSQSQueueExecutionRole`.
+5. Select the policy.
+6. Choose **Add permissions**.
+7. Verify that both policies are successfully attached to `SortNumbersLambdaExecutionRole`.
 
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "AllowSQSMessageProcessing",
-      "Effect": "Allow",
-      "Action": [
-        "sqs:ReceiveMessage",
-        "sqs:DeleteMessage",
-        "sqs:GetQueueAttributes"
-      ],
-      "Resource": "YOUR_SQS_QUEUE_ARN"
-    }
-  ]
-}
-```
+### Understanding the IAM Policies
 
-6. Replace `YOUR_SQS_QUEUE_ARN` with the ARN of your existing `number-sorting-requests` queue.
-7. Select **Next**.
-8. Enter the policy name: `AllowSQSQueueAccess`.
-9. Select **Create policy**.
-10. Verify that the inline policy is attached to `SortNumbersLambdaExecutionRole`.
+**1. AWSLambdaSQSQueueExecutionRole**
 
-### Understanding the IAM Permissions
-
-- `sqs:ReceiveMessage` – Allows Lambda to receive messages from the SQS queue.
-- `sqs:DeleteMessage` – Allows Lambda to delete messages after successful processing.
-- `sqs:GetQueueAttributes` – Allows Lambda to retrieve queue attributes.
-
-**Note:** Keep the existing `AWSLambdaBasicExecutionRole` policy attached to the Lambda execution role. It provides the CloudWatch Logs permissions required for Lambda execution logging.
+Provides permissions for:
+- `sqs:ReceiveMessage` – Receive messages from the SQS queue.
+- `sqs:DeleteMessage` – Delete messages after successful processing.
+- `sqs:GetQueueAttributes` – Read SQS queue attributes.
 
 
-1. `AWSLambdaBasicExecutionRole`
-2. `AWSLambdaSQSQueueExecutionRole`
 ## 4. Update the Lambda handler to process SQS messages
 An SQS event sent to Lambda has a `Records` array. Each record's `body` contains the message body as a string. Replace the code in `sortNumbers` with the following so it can process SQS event records.
 
@@ -107,17 +85,6 @@ def lambda_handler(event, context):
 
         return {"status": "processed"}
 
-    # Direct Lambda test invocation
-    numbers = event.get("numbers", [])
-    sorted_numbers = sort_numbers(numbers)
-
-    print("Input numbers:", numbers)
-    print("Sorted numbers:", sorted_numbers)
-
-    return {
-        "original_numbers": numbers,
-        "sorted_numbers": sorted_numbers
-    }
 ```
 
 Select **Deploy**.
