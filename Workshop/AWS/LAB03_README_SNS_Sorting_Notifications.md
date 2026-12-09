@@ -165,6 +165,124 @@ This is a completed, standalone SNS integration lab. You do not need to wait for
 
 SNS can also deliver notifications to an SQS queue, which is a common fan-out pattern.
 
+
+## 9.1. Difference Between Amazon SNS and Amazon SQS
+
+Both Amazon SNS and Amazon SQS are messaging services, but they serve different purposes.
+
+- **Amazon SQS:** Stores messages in a queue until a consumer processes them.
+- **Amazon SNS:** Publishes messages to multiple subscribers who receive notifications.
+
+### 9.1.1. Real-World Example
+
+Imagine you are building an online shopping application.
+
+**SQS – Mailbox**
+
+- A customer places an order.
+- The order request is stored in an SQS queue.
+- Lambda retrieves the message and processes the order.
+- If Lambda is busy, the message waits in the queue.
+
+**SNS – Announcement System**
+
+- An order is completed.
+- SNS sends notifications to the customer, administrator and other subscribers.
+- Multiple subscribers can receive the same notification.
+
+### 9.1.2. SQS vs SNS Comparison
+
+| Feature | Amazon SQS | Amazon SNS |
+|---|---|---|
+| Full form | Simple Queue Service | Simple Notification Service |
+| Purpose | Message queuing | Pub/sub notifications |
+| Communication | Queue-based | Publish/Subscribe |
+| Message storage | Stores messages until processed or expired | Primarily delivers messages to subscribers |
+| Message receiver | Consumer | Subscriber |
+| Message delivery | Consumer retrieves messages | Pushes messages to subscribers |
+| Multiple receivers | Competing consumers process messages | Multiple subscribers can receive the same message |
+| Lambda integration | Lambda polls the queue through event source mapping | Lambda can subscribe to an SNS topic |
+| Best use | Background processing | Notifications and event distribution |
+
+### 9.1.3. Architecture Difference
+
+**SQS Architecture**
+
+```text
+Producer
+   |
+   | Sends sorting request
+   v
+Amazon SQS Queue
+   |
+   | Event Source Mapping polls the queue
+   v
+AWS Lambda
+   |
+   | Processes the message
+   v
+Sorted Result
+```
+
+**SNS Architecture**
+
+```text
+Publisher
+   |
+   | Publishes notification
+   v
+Amazon SNS Topic
+   |
+   | Distributes notification
+   |
+   +----------+----------+
+   |          |          |
+   v          v          v
+ Email       SMS       Lambda
+Subscriber Subscriber Subscriber
+```
+
+### 9.1.4. In Our Number-Sorting Project
+
+We use both services for different purposes.
+
+| SQS Integration | SNS Integration |
+|---|---|
+| Sends numbers to the queue | Publishes sorting completion notification |
+| Lambda receives the request | Lambda publishes a message to SNS |
+| Lambda sorts the numbers | SNS distributes the notification |
+| Message is deleted after successful processing | Email subscriber receives the notification |
+
+**Example Workflow:**
+
+1. A user sends `[45, 12, 90, 3]` to SQS.
+2. SQS stores the sorting request.
+3. Lambda receives the request and sorts the numbers.
+4. Lambda publishes a completion message to SNS.
+5. SNS sends an email notification to the confirmed subscriber.
+
+### 9.1.5. Can SNS and SQS Work Together?
+
+Yes. SNS and SQS can work together using a pattern called **Fan-out**.
+
+In this pattern:
+
+1. A publisher sends a message to an SNS topic.
+2. SNS distributes the message to multiple subscribed SQS queues.
+3. Each queue stores its own copy of the message.
+4. Different Lambda functions or applications can process messages independently from their respective queues.
+
+### 9.1.6. Remember This for Interviews
+
+- **SQS = Store and process messages.**
+- **SNS = Publish and distribute messages.**
+- **SQS = Queue-based messaging.**
+- **SNS = Publish/Subscribe messaging.**
+- **SNS + SQS = Fan-out architecture.**
+
+**In Simple Words:** SQS is like a mailbox where messages wait to be processed, whereas SNS is like an announcement system that distributes messages to multiple subscribers.
+
+
 ## 10. Completion checklist
 - [ ] Created `number-sorting-completed`.
 - [ ] Created and confirmed an email subscription.
