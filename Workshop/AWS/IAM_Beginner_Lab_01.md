@@ -128,35 +128,44 @@ correct group.
 
 ## 5. Attach permissions to each group
 
-Use these AWS managed policies:
+Attach the AWS managed policy shown for each group in the table below.
 
-  Group     Policy to attach            What it allows
-  --------- --------------------------- --------------------------------------
-  Develop   `AmazonS3ReadOnlyAccess`    View S3 buckets and objects
-  Test      `AmazonS3ReadOnlyAccess`    View S3 buckets and objects
-  DevOps    `AmazonEC2ReadOnlyAccess`   View EC2 information
-  Admin     `AdministratorAccess`       Broad access to the training account
+| Group | IAM policy to attach | What the policy allows |
+|---|---|---|
+| `Develop` | `AmazonS3ReadOnlyAccess` | View S3 buckets and objects |
+| `Test` | `AmazonS3ReadOnlyAccess` | View S3 buckets and objects |
+| `DevOps` | `AmazonEC2ReadOnlyAccess` | View EC2 instances and information |
+| `Admin` | `AdministratorAccess` | Broad administrative access in the training account |
 
-For each group:
+### Step-by-step: Attach a policy to the Develop group
 
-1.  Open **IAM → User groups**.
-2.  Select the group, for example `Develop`.
-3.  Open the **Permissions** tab.
-4.  Select **Add permissions**.
-5.  Choose **Attach policies**, if AWS shows a choice.
-6.  In the policy search box, type the policy name from the table.
-7.  Select the checkbox beside the matching policy.
-8.  Select **Add permissions** or **Attach policies** to confirm.
-9.  Return to the group details page.
-10. Confirm that the policy appears under the group's permissions.
+1. Sign in to the AWS Management Console using the training administrator account.
+2. In the AWS Console search bar, type **IAM** and select **IAM**.
+3. In the IAM navigation pane, select **User groups**.
+4. Select the **Develop** group.
+5. Open the **Permissions** tab.
+6. Select **Add permissions**.
+7. Choose **Attach policies** if AWS displays more than one option.
+8. In the policy search box, type `AmazonS3ReadOnlyAccess`.
+9. Find the policy named **AmazonS3ReadOnlyAccess**.
+10. Select the checkbox beside that policy.
+11. Select **Add permissions** or **Attach policies** to confirm.
+12. Return to the **Develop** group details page.
+13. Under **Permissions**, confirm that `AmazonS3ReadOnlyAccess` is listed.
 
-Repeat for all four groups using the policy shown in the table.
+### Repeat for the remaining groups
 
-**Expected result:** Each group has the policy listed in the table.
+Repeat the same steps for each group, using the matching policy from the table:
 
-**Security note:** `AdministratorAccess` is broad. Use it only in a
-dedicated training account. Do not give administrator access to the
-other groups.
+- **Test:** Attach `AmazonS3ReadOnlyAccess`.
+- **DevOps:** Attach `AmazonEC2ReadOnlyAccess`.
+- **Admin:** Attach `AdministratorAccess`.
+
+For each group, verify that the correct policy appears under its **Permissions** tab before moving to the next group.
+
+**Expected result:** The four groups have the policies listed in the table above.
+
+**Security note:** `AdministratorAccess` grants broad permissions. Use it only in a dedicated training account and only for the Admin group. Do not attach it to the Develop, Test, or DevOps groups.
 
 ## 6. Create one IAM role for each group
 
