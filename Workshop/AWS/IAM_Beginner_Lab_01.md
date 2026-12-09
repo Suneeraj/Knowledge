@@ -128,44 +128,233 @@ correct group.
 
 ## 5. Attach permissions to each group
 
-Attach the AWS managed policy shown for each group in the table below.
+IAM policies define what actions users and roles can perform on AWS resources.
 
-| Group | IAM policy to attach | What the policy allows |
+### 5.1 Attach AWS managed policies to groups
+
+Use the following policy mapping:
+
+| Group | IAM policy to attach | What it allows |
 |---|---|---|
 | `Develop` | `AmazonS3ReadOnlyAccess` | View S3 buckets and objects |
 | `Test` | `AmazonS3ReadOnlyAccess` | View S3 buckets and objects |
-| `DevOps` | `AmazonEC2ReadOnlyAccess` | View EC2 instances and information |
-| `Admin` | `AdministratorAccess` | Broad administrative access in the training account |
+| `DevOps` | `AmazonEC2ReadOnlyAccess` | View EC2 information |
+| `Admin` | `AdministratorAccess` | Broad administrative access |
 
-### Step-by-step: Attach a policy to the Develop group
+**Steps to attach a policy:**
 
-1. Sign in to the AWS Management Console using the training administrator account.
-2. In the AWS Console search bar, type **IAM** and select **IAM**.
-3. In the IAM navigation pane, select **User groups**.
-4. Select the **Develop** group.
-5. Open the **Permissions** tab.
-6. Select **Add permissions**.
-7. Choose **Attach policies** if AWS displays more than one option.
-8. In the policy search box, type `AmazonS3ReadOnlyAccess`.
-9. Find the policy named **AmazonS3ReadOnlyAccess**.
-10. Select the checkbox beside that policy.
-11. Select **Add permissions** or **Attach policies** to confirm.
-12. Return to the **Develop** group details page.
-13. Under **Permissions**, confirm that `AmazonS3ReadOnlyAccess` is listed.
+1. Open **IAM** in the AWS Management Console.
+2. Select **User groups** from the navigation pane.
+3. Select the group, for example `Develop`.
+4. Open the **Permissions** tab.
+5. Select **Add permissions**.
+6. Choose **Attach policies**.
+7. Search for `AmazonS3ReadOnlyAccess`.
+8. Select the checkbox beside the policy.
+9. Select **Add permissions**.
+10. Verify that the policy appears under the group's permissions.
 
-### Repeat for the remaining groups
+Repeat the same steps for the other groups using the policy mapping table.
 
-Repeat the same steps for each group, using the matching policy from the table:
+### 5.2 View an IAM policy in JSON format
 
-- **Test:** Attach `AmazonS3ReadOnlyAccess`.
-- **DevOps:** Attach `AmazonEC2ReadOnlyAccess`.
-- **Admin:** Attach `AdministratorAccess`.
+1. Open **IAM → Policies**.
+2. Search for `AmazonS3ReadOnlyAccess`.
+3. Select the policy name.
+4. Open the **Permissions** tab.
+5. Expand the **Policy document** section.
+6. Select the **JSON** view.
+7. Review the policy document.
 
-For each group, verify that the correct policy appears under its **Permissions** tab before moving to the next group.
+Example IAM policy:
 
-**Expected result:** The four groups have the policies listed in the table above.
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:Get*",
+        "s3:List*"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
 
-**Security note:** `AdministratorAccess` grants broad permissions. Use it only in a dedicated training account and only for the Admin group. Do not attach it to the Develop, Test, or DevOps groups.
+### 5.3 Understand IAM JSON policy elements
+
+An IAM policy is written in JSON format. The following elements define what permissions are granted or denied.
+
+| Element | Explanation | Example |
+|---|---|---|
+| `Version` | Specifies the IAM policy language version. | `2012-10-17` |
+| `Statement` | Contains one or more permission rules. | Defines permission rules |
+| `Sid` | Optional identifier for a permission statement. | `AllowS3ReadAccess` |
+| `Effect` | Specifies whether an action is allowed or denied. | `Allow` or `Deny` |
+| `Action` | Specifies which AWS operations are allowed or denied. | `s3:GetObject` |
+| `Resource` | Specifies which AWS resources the actions apply to. | `arn:aws:s3:::my-bucket/*` |
+| `Condition` | Optional conditions that control when a permission applies. | Restrict access based on IP address |
+
+**Example:**
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowS3ReadAccess",
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::my-bucket/*"
+    }
+  ]
+}
+```
+
+**Understand this example:**
+
+- `Sid`: Identifies the permission statement.
+- `Effect`: `Allow` grants permission; `Deny` explicitly blocks permission.
+- `Action`: `s3:GetObject` allows reading S3 objects.
+- `Resource`: Specifies the S3 bucket objects to which the permission applies.
+
+**Remember:**
+
+- `Allow` grants permission.
+- `Deny` explicitly blocks permission and overrides an Allow.
+- `Action` defines what a user can do.
+- `Resource` defines where the action can be performed.
+- `Sid` helps identify permission statements.
+
+### 5.4 Hands-on: Create a custom S3 policy for Develop
+
+**Objective:** Create an additional policy that allows the Develop group to view S3 buckets and read objects.
+
+**Step 1: Create the policy**
+
+1. Open **IAM → Policies**.
+2. Select **Create policy**.
+3. Select the **JSON** tab.
+4. Remove the existing sample JSON.
+5. Paste the following policy:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowS3ReadAccess",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListAllMyBuckets",
+        "s3:ListBucket",
+        "s3:GetObject"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+6. Select **Next**.
+7. Enter the policy name: `DevelopCustomS3ReadPolicy`.
+8. Select **Create policy**.
+
+**Step 2: Attach the policy to Develop**
+
+1. Open **IAM → User groups**.
+2. Select the **Develop** group.
+3. Open the **Permissions** tab.
+4. Select **Add permissions → Attach policies**.
+5. Search for `DevelopCustomS3ReadPolicy`.
+6. Select the checkbox beside the policy.
+7. Select **Add permissions**.
+8. Verify that the policy appears under the group's permissions.
+
+**What the additional actions mean:**
+
+- `s3:ListAllMyBuckets` – View the account's S3 bucket list.
+- `s3:ListBucket` – View objects inside a bucket.
+- `s3:GetObject` – Read objects from a bucket.
+
+### 5.5 Hands-on: Create a custom EC2 policy for DevOps
+
+**Objective:** Create an additional policy that allows the DevOps group to view EC2 information.
+
+**Step 1: Create the policy**
+
+1. Open **IAM → Policies**.
+2. Select **Create policy**.
+3. Select the **JSON** tab.
+4. Remove the existing sample JSON.
+5. Paste the following policy:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowEC2ReadInformation",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:DescribeImages",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeVolumes"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+6. Select **Next**.
+7. Enter the policy name: `DevOpsCustomEC2ReadPolicy`.
+8. Select **Create policy**.
+
+**Step 2: Attach the policy to DevOps**
+
+1. Open **IAM → User groups**.
+2. Select the **DevOps** group.
+3. Open the **Permissions** tab.
+4. Select **Add permissions → Attach policies**.
+5. Search for `DevOpsCustomEC2ReadPolicy`.
+6. Select the checkbox beside the policy.
+7. Select **Add permissions**.
+8. Verify that the policy appears under the group's permissions.
+
+**What the additional actions mean:**
+
+- `ec2:DescribeInstances` – View EC2 instance details.
+- `ec2:DescribeImages` – View AMI information.
+- `ec2:DescribeSecurityGroups` – View security group details.
+- `ec2:DescribeVolumes` – View EBS volume information.
+
+### 5.6 Final verification
+
+Open **IAM → User groups** and verify the following:
+
+| Group | Policies attached |
+|---|---|
+| Develop | `AmazonS3ReadOnlyAccess`, `DevelopCustomS3ReadPolicy` |
+| Test | `AmazonS3ReadOnlyAccess` |
+| DevOps | `AmazonEC2ReadOnlyAccess`, `DevOpsCustomEC2ReadPolicy` |
+| Admin | `AdministratorAccess` |
+
+**Expected learning outcome:**
+
+- View an existing IAM policy in JSON format.
+- Understand basic IAM JSON elements.
+- Create custom IAM policies using JSON.
+- Attach custom policies to IAM groups.
+- Understand AWS managed and customer-managed policies.
+
+**Cost note:** Creating IAM policies and attaching them to groups does not require paid compute or storage resources. Do not create S3 buckets or EC2 instances for this exercise.
+
+**Security note:** `AdministratorAccess` grants broad permissions. Use it only in a dedicated training account. The custom policies in this exercise provide read-only permissions.
 
 ## 6. Create one IAM role for each group
 
