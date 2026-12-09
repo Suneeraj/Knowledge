@@ -138,6 +138,63 @@ Receiving a message manually in the SQS console is different from Lambda polling
 
 SQS-triggered Lambda processing is asynchronous. The sender does not receive the function's return value directly. In this lab, verify the result in CloudWatch Logs. A later lab can add a result destination such as S3 or a notification such as SNS.
 
+
+## 5. How SQS Connects to Lambda
+
+It means **Lambda regularly checks the SQS queue to see whether any new messages are waiting to be processed.**
+
+Think of it like this:
+
+- **SQS queue:** A mailbox where sorting requests are stored.
+- **Lambda:** A person checking the mailbox for new letters.
+- **Event source mapping:** The mechanism that connects Lambda to SQS and manages message retrieval.
+
+### How It Works
+
+1. **Producer sends a message to SQS**
+
+   An application sends a sorting request to the SQS queue.
+
+   Example:
+
+   ```json
+   {
+     "numbers": [45, 12, 90, 3]
+   }
+   ```
+
+2. **Lambda checks the SQS queue**
+
+   The event source mapping polls the queue for available messages.
+
+3. **Lambda receives the message**
+
+   AWS passes the message to your Lambda function.
+
+4. **Lambda processes the message**
+
+   Your Python code extracts and sorts the numbers.
+
+   Expected result:
+
+   ```json
+   [3, 12, 45, 90]
+   ```
+
+8.1 **Message is deleted after successful processing**
+
+   The event source mapping handles deletion after successful processing.
+
+### Important Concepts
+
+- You don't need to write polling code inside your Python Lambda function.
+- AWS manages polling through the event source mapping.
+- Lambda can receive multiple messages in a batch.
+- If processing fails, the message may become visible again after the visibility timeout and be retried.
+
+**In Simple Words:** SQS stores the work, and Lambda automatically checks the queue and processes that work when messages are available.
+
+
 ## 9. Completion checklist
 - [ ] Created `number-sorting-requests`.
 - [ ] Attached `AWSLambdaSQSQueueExecutionRole` to `SortNumbersLambdaExecutionRole`.
