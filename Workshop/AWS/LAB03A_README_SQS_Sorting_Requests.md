@@ -50,14 +50,7 @@ This handler also retains support for the direct test event used in the earlier 
 import json
 
 def sort_numbers(numbers):
-    if not isinstance(numbers, list):
-        raise ValueError("'numbers' must be a list")
-
-    if not all(
-        isinstance(number, (int, float)) and not isinstance(number, bool)
-        for number in numbers
-    ):
-        raise ValueError("All items in 'numbers' must be numbers")
+   
 
     return sorted(numbers)
 
