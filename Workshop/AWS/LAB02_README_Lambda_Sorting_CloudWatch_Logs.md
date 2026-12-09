@@ -203,14 +203,6 @@ def lambda_handler(event, context):
         "numbers": numbers
     }))
 
-    # Validate the input
-    if not isinstance(numbers, list):
-        raise ValueError("'numbers' must be a list")
-
-    if not all(isinstance(n, (int, float)) and not isinstance(n, bool)
-               for n in numbers):
-        raise ValueError("All items in 'numbers' must be numbers")
-
     # Sort the numbers in ascending order
     sorted_numbers = sorted(numbers)
 
