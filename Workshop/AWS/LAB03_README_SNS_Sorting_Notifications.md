@@ -75,8 +75,14 @@ This policy grants publish access only to the training topic. Do not use `"Resou
    - Value: the ARN of `number-sorting-completed`
 4. Save the environment variable.
 
+
 ## 6. Update the Lambda code to publish a notification
-Replace the function code with the following. It sorts the input and publishes a notification only after sorting succeeds.
+
+We will use the **existing SQS queue** (`number-sorting-requests`) created in the previous lab to send the input to Lambda.
+
+Lambda will receive the sorting request from SQS, sort the numbers and publish a notification to SNS after successful processing.
+
+Replace the Lambda function code with the following:
 
 ```python
 import json
@@ -86,64 +92,93 @@ import boto3
 sns = boto3.client("sns")
 
 def lambda_handler(event, context):
-    numbers = event.get("numbers", [])
+    records = event.get("Records", [])
 
-    if not isinstance(numbers, list):
-        raise ValueError("'numbers' must be a list")
+    if not records:
+        raise ValueError("No SQS messages found in the event")
 
-    if not all(
-        isinstance(number, (int, float)) and not isinstance(number, bool)
-        for number in numbers
-    ):
-        raise ValueError("All items in 'numbers' must be numbers")
+    for record in records:
+        message_body = json.loads(record["body"])
+        numbers = message_body.get("numbers", [])
 
-    sorted_numbers = sorted(numbers)
+        if not isinstance(numbers, list):
+            raise ValueError("'numbers' must be a list")
 
-    print("Input numbers:", numbers)
-    print("Sorted numbers:", sorted_numbers)
+        if not all(
+            isinstance(number, (int, float)) and not isinstance(number, bool)
+            for number in numbers
+        ):
+            raise ValueError("All items in 'numbers' must be numbers")
 
-    topic_arn = os.environ["SNS_TOPIC_ARN"]
+        sorted_numbers = sorted(numbers)
 
-    message = {
-        "status": "COMPLETED",
-        "original_numbers": numbers,
-        "sorted_numbers": sorted_numbers,
-        "message": "Number sorting completed successfully"
-    }
+        print("Input numbers:", numbers)
+        print("Sorted numbers:", sorted_numbers)
 
-    sns.publish(
-        TopicArn=topic_arn,
-        Subject="Number sorting completed",
-        Message=json.dumps(message)
-    )
+        topic_arn = os.environ["SNS_TOPIC_ARN"]
+
+        message = {
+            "status": "COMPLETED",
+            "original_numbers": numbers,
+            "sorted_numbers": sorted_numbers,
+            "message": "Number sorting completed successfully"
+        }
+
+        sns.publish(
+            TopicArn=topic_arn,
+            Subject="Number sorting completed",
+            Message=json.dumps(message)
+        )
 
     return {
-        "original_numbers": numbers,
-        "sorted_numbers": sorted_numbers,
-        "notification": "Published to SNS"
+        "statusCode": 200,
+        "message": "Sorting completed and SNS notification published"
     }
 ```
 
 Select **Deploy**.
 
-## 7. Test the Lambda-to-SNS integration
-1. In the `sortNumbers` Lambda function, select **Test**.
-2. Use this event:
+**Important:**
 
-```json
-{
-  "numbers": [45, 12, 90, 3, 27]
-}
-```
+- The existing SQS event source mapping must remain enabled.
+- Lambda receives messages through the SQS event.
+- The `SNS_TOPIC_ARN` environment variable must contain the ARN of the `number-sorting-completed` topic.
+- The Lambda execution role must have `sns:Publish` permission for that topic.
 
-3. Run the test.
-4. Confirm that the Lambda response contains the sorted numbers and `notification` is `Published to SNS`.
-5. Check the email inbox for the SNS notification. Check the spam folder if it is not visible.
-6. Open the email and verify the original and sorted numbers.
+---
+
+## 7. Test the SQS-to-Lambda-to-SNS integration
+
+We will send the input through the existing SQS queue instead of invoking Lambda directly.
+
+1. Open **Amazon SQS → Queues**.
+2. Open the existing queue named `number-sorting-requests`.
+3. Select **Send and receive messages**.
+4. In the message body, enter:
+
+   ```json
+   {
+     "numbers": [45, 12, 90, 3, 27]
+   }
+   ```
+
+5. Select **Send message**.
+6. The Lambda event source mapping polls the SQS queue and invokes the `sortNumbers` function.
+7. Open **Lambda → Functions → sortNumbers → Monitor → View CloudWatch logs**.
+8. Verify that the logs display the input and sorted numbers.
+9. Check the confirmed email inbox for the SNS notification. Check the spam folder if it is not visible.
+10. Open the email and verify the original and sorted numbers.
 
 **Expected sorted numbers:** `[3, 12, 27, 45, 90]`
 
-If the invocation fails with an access-denied error, check that the inline policy is attached to the Lambda execution role and that its resource is the correct topic ARN. If the function succeeds but no email arrives, check that the subscription is confirmed.
+### Troubleshooting
+
+- **Access denied error:** Check that the `sns:Publish` policy is attached to the Lambda execution role and references the correct SNS topic ARN.
+- **Lambda is not invoked:** Check that the SQS event source mapping is enabled and points to `number-sorting-requests`.
+- **Email not received:** Check that the SNS email subscription is confirmed and that the Lambda environment variable contains the correct topic ARN.
+
+**Note:** After successful processing, the SQS event source mapping automatically deletes the message from the queue. If processing fails, the message may become visible again after the visibility timeout and be retried.
+
 
 ## 8. Understand the flow
 
